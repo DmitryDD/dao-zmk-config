@@ -1,5 +1,53 @@
+name: Build
+
 on: [push, pull_request, workflow_dispatch]
 
+# ZMK is pinned to 022ede9 (Zephyr 3.5) in config/west.yml. The board definition
+# uses the legacy (HWMv1) layout, so the toolchain image is pinned to 3.5 as well
+# instead of following zmk-build-arm:stable.
 jobs:
   build:
-    uses: zmkfirmware/zmk/.github/workflows/build-user-config.yml@main
+    runs-on: ubuntu-latest
+    container:
+      image: zmkfirmware/zmk-build-arm:3.5
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - board: dao_left
+            artifact: dao_left-zmk
+          - board: dao_right
+            artifact: dao_right-zmk
+          - board: nice_nano_v2
+            shield: settings_reset
+            artifact: settings_reset-nice_nano_v2-zmk
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache west modules
+        uses: actions/cache@v4
+        with:
+          path: |
+            modules/
+            tools/
+            zephyr/
+            bootloader/
+            zmk/
+          key: west-${{ hashFiles('config/west.yml') }}
+      - name: West init
+        run: west init -l config
+      - name: West update
+        run: west update --narrow -o=--depth=1
+      - name: West Zephyr export
+        run: west zephyr-export
+      - name: West build (${{ matrix.artifact }})
+        run: >
+          west build -p -s zmk/app -d build -b ${{ matrix.board }} --
+          -DZMK_CONFIG="${GITHUB_WORKSPACE}/config"
+          ${{ matrix.shield && format('-DSHIELD={0}', matrix.shield) || '' }}
+      - name: Rename firmware
+        run: mkdir -p out && cp build/zephyr/zmk.uf2 out/${{ matrix.artifact }}.uf2
+      - name: Archive firmware
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: out/${{ matrix.artifact }}.uf2
