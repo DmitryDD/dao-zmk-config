@@ -18,6 +18,19 @@
 &mt { quick_tap_ms = <200>; };
 
 / {
+    combos {
+        compatible = "zmk,combos";
+
+        // NAV + ESC + T: clear the bond of the current Bluetooth profile.
+        // Two far-apart keys, active only on the navigation layer, to avoid accidental presses.
+        combo_bt_clr {
+            timeout-ms = <100>;
+            key-positions = <12 18>;
+            layers = <LWR>;
+            bindings = <&bt BT_CLR>;
+        };
+    };
+
     keymap {
         compatible = "zmk,keymap";
 
